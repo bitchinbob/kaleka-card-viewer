@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Business Card | kāleka</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .container { width: 100%; max-width: 400px; }
+    .card-container { background: #fff; border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4); overflow: hidden; }
+    .card-image { width: 100%; height: 200px; object-fit: cover; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .card-content { padding: 24px; }
+    .name { font-size: 24px; font-weight: 700; color: #1a1a2e; margin-bottom: 4px; }
+    .title { font-size: 16px; color: #666; margin-bottom: 4px; }
+    .company { font-size: 14px; color: #888; margin-bottom: 20px; }
+    .contact-list { list-style: none; margin-bottom: 24px; }
+    .contact-item { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #eee; text-decoration: none; color: #333; }
+    .contact-item:last-child { border-bottom: none; }
+    .contact-item:hover { color: #667eea; }
+    .contact-icon { width: 40px; height: 40px; background: #f0f0f0; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-right: 12px; font-size: 18px; }
+    .contact-text { flex: 1; }
+    .contact-label { font-size: 12px; color: #888; }
+    .contact-value { font-size: 14px; font-weight: 500; }
+    .btn { display: block; width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; text-align: center; background: #667eea; color: #fff; }
+    .btn:hover { background: #5a6fd6; }
+    .footer { text-align: center; padding: 16px; color: rgba(255,255,255,0.6); font-size: 12px; }
+    .footer a { color: rgba(255,255,255,0.8); text-decoration: none; }
+    .loading { text-align: center; color: #fff; padding: 40px; }
+    .error { text-align: center; color: #fff; padding: 40px; }
+    .error-icon { font-size: 64px; margin-bottom: 20px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="loading" class="loading">
+      <p>Loading card...</p>
+    </div>
+    <div id="error" class="error hidden">
+      <div class="error-icon">😕</div>
+      <h1>Oops!</h1>
+      <p id="error-message">Card not found</p>
+    </div>
+    <div id="card" class="hidden">
+      <div class="card-container">
+        <div id="card-image-container"></div>
+        <div class="card-content">
+          <h1 id="name" class="name"></h1>
+          <p id="title" class="title"></p>
+          <p id="company" class="company"></p>
+          <div id="contact-list" class="contact-list"></div>
+          <a id="save-btn" class="btn" download="contact.vcf">Save Contact</a>
+        </div>
+      </div>
+      <div class="footer">Powered by <a href="#">kāleka</a></div>
+    </div>
+  </div>
+  <script>
+    const API_BASE = 'https://pmxcwkqrwqigjgnfusin.supabase.co/functions/v1/card';
+    
+    async function loadCard() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('c');
+      
+      if (!code) {
+        showError('No card code provided');
+        return;
+      }
+      
+      try {
+        const response = await fetch(`${API_BASE}/${code}`);
+        const data = await response.json();
+        
+        if (data.error) {
+          showError(data.error);
+          return;
+        }
+        
+        renderCard(data);
+      } catch (e) {
+        showError('Failed to load card');
+      }
+    }
+    
+    function showError(message) {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('error').classList.remove('hidden');
+      document.getElementById('error-message').textContent = message;
+    }
+    
+    function renderCard(data) {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('card').classList.remove('hidden');
+      
+      // Set name and title
+      document.getElementById('name').textContent = data.name || 'Unknown';
+      document.getElementById('title').textContent = data.jobTitle || '';
+      document.getElementById('company').textContent = data.business || '';
+      document.title = `${data.name} - Digital Business Card | kāleka`;
+      
+      // Set card image
+      const imgContainer = document.getElementById('card-image-container');
+      if (data.cardImage) {
+        imgContainer.innerHTML = `<img src="${data.cardImage}" alt="Business Card" class="card-image">`;
+      } else {
+        imgContainer.innerHTML = '<div class="card-image"></div>';
+      }
+      
+      // Build contact list
+      const contactList = document.getElementById('contact-list');
+      let contactHtml = '';
+      if (data.email) {
+        contactHtml += `<a href="mailto:${data.email}" class="contact-item"><div class="contact-icon">✉️</div><div class="contact-text"><div class="contact-label">Email</div><div class="contact-value">${data.email}</div></div></a>`;
+      }
+      if (data.phone) {
+        contactHtml += `<a href="tel:${data.phone}" class="contact-item"><div class="contact-icon">📞</div><div class="contact-text"><div class="contact-label">Phone</div><div class="contact-value">${data.phone}</div></div></a>`;
+      }
+      if (data.website) {
+        const url = data.website.startsWith('http') ? data.website : 'https://' + data.website;
+        contactHtml += `<a href="${url}" target="_blank" class="contact-item"><div class="contact-icon">🌐</div><div class="contact-text"><div class="contact-label">Website</div><div class="contact-value">${data.website}</div></div></a>`;
+      }
+      contactList.innerHTML = contactHtml;
+      
+      // Generate vCard
+      const vcard = generateVCard(data);
+      const blob = new Blob([vcard], { type: 'text/vcard' });
+      const url = URL.createObjectURL(blob);
+      const saveBtn = document.getElementById('save-btn');
+      saveBtn.href = url;
+      saveBtn.download = `${data.name.replace(/[^a-z0-9]/gi, '_')}.vcf`;
+    }
+    
+    function generateVCard(data) {
+      const parts = (data.name || '').split(/[,\s]+/).filter(Boolean);
+      const lastName = parts[0] || '';
+      const firstName = parts.slice(1).join(' ') || '';
+      let vcard = `BEGIN:VCARD\nVERSION:3.0\nN:${lastName};${firstName};;;\nFN:${firstName} ${lastName}`;
+      if (data.business) vcard += `\nORG:${data.business}`;
+      if (data.jobTitle) vcard += `\nTITLE:${data.jobTitle}`;
+      if (data.email) vcard += `\nEMAIL:${data.email}`;
+      if (data.phone) vcard += `\nTEL:${data.phone}`;
+      if (data.website) vcard += `\nURL:${data.website}`;
+      vcard += `\nEND:VCARD`;
+      return vcard;
+    }
+    
+    loadCard();
+  </script>
+</body>
+</html>
+
